@@ -28,7 +28,8 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
         RefreshNextRun: ['ucRefreshNextRun', 'checked'],
         ManageHomeRows: ['ucManageHomeRows', 'checked'],
         HomeRowSeasonal: ['ucHomeRowSeasonal', 'checked'],
-        HomeRowSpotlightTop: ['ucHomeRowSpotlightTop', 'checked']
+        HomeRowSpotlightTop: ['ucHomeRowSpotlightTop', 'checked'],
+        HomeRowSort: ['ucHomeRowSort', 'value']
     };
 
     var confirmWord = 'DELETE';
@@ -1021,6 +1022,7 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
                     return '<div class="ucRow"><div class="ucRowMain"><span style="font-weight:500" class="ucEllipsis">' + escapeHtml(x.Name) + '</span>' +
                         '<span class="ucMuted ucSmall">' + escapeHtml(x.Season) + '</span></div>' +
                         '<span class="ucMuted ucSmall" style="width:5.5em">' + escapeHtml(x.Style) + '</span>' +
+                        '<span class="ucMuted ucSmall" style="width:7.5em">' + escapeHtml(x.Order || '') + '</span>' +
                         '<span class="ucMuted ucSmall" style="width:7em">' + escapeHtml(users) + '</span>' +
                         '<span class="ucPill ucRowPill ' + pill + '">' + escapeHtml(x.Status) + '</span></div>';
                 });
@@ -1323,6 +1325,9 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
                     var v = config[key];
                     $('#' + fields[key][0])[fields[key][1]] = fields[key][1] === 'checked' ? !!v : (v || '');
                 });
+                $('#ucHomeRowSort').value = config.HomeRowSort || 'default';
+                if (!$('#ucHomeRowSort').value)
+                    $('#ucHomeRowSort').value = 'default';
                 setRadio('ucHomeStyle', config.HomeRowStyle);
                 setRadio('ucHomePosition', config.HomeRowPosition);
                 setUsers(config.HomeRowUsers);

@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.4.0 (2026-10-19)
+
+### Home screen rows: choose the order
+
+- **Row order** on the Home Screen tab: *Collection order* (as before: release date, oldest first), *Newest first*,
+  *Oldest first*, *Highest rated*, *Recently added* or *Random*. A seasonal row like Halloween can now open on this
+  year's films instead of the oldest one. Fixes [#2](https://github.com/jdwaymire/UltimateCollections/issues/2).
+- **`home_sort`** sets the order for one collection (`home_sort newest`), overriding the page setting. Changing it
+  never causes a list download; an unknown value is a warning and the page setting is used.
+- Existing rows get the new order on the next run after the setting changes. An order a user picks for a row in
+  Emby's own home screen settings is kept until the setting changes again, and rows the plugin takes over keep an
+  order they already have. With *Collection order* (the default) nothing changes for anyone.
+- *Rows right now* shows each row's order.
+
 ## 1.3.0 (2026-10-15)
 
 ### A new settings page: status at a glance, tabs, run history

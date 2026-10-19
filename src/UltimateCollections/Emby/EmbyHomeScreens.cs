@@ -84,6 +84,8 @@ namespace UltimateCollections.Emby
                 SectionType = x.SectionType,
                 ParentId = x.ParentId,
                 ViewType = x.ViewType,
+                SortBy = x.SortBy,
+                SortOrder = x.SortOrder,
             }).ToList();
         }
 
@@ -210,6 +212,8 @@ namespace UltimateCollections.Emby
                 SectionType = section.SectionType,
                 ParentId = section.ParentId,
                 ViewType = section.ViewType,
+                SortBy = section.SortBy,
+                SortOrder = section.SortOrder,
                 Monitor = new string[0],
                 ItemTypes = new string[0],
                 ExcludedFolders = new string[0],
@@ -238,6 +242,17 @@ namespace UltimateCollections.Emby
             var sec = Raw(userId).FirstOrDefault(x => x.Id == sectionId) ?? throw new InvalidOperationException($"row {sectionId} not found");
             sec.ParentId = parentId;
             sec.ViewType = viewType;
+            sec.ParentItem = null;
+            _users.UpdateHomeSection(Internal(userId), sec, CancellationToken.None);
+        }
+
+        // The same way, for the row order (Emby's "Sort by" on a Single Collection row). Empty = the collection's order.
+        public void SetSort(string userId, string sectionId, string sortBy, string sortOrder)
+        {
+            Backup(userId);
+            var sec = Raw(userId).FirstOrDefault(x => x.Id == sectionId) ?? throw new InvalidOperationException($"row {sectionId} not found");
+            sec.SortBy = sortBy;
+            sec.SortOrder = sortOrder;
             sec.ParentItem = null;
             _users.UpdateHomeSection(Internal(userId), sec, CancellationToken.None);
         }

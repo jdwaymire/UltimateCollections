@@ -294,6 +294,7 @@ This is the one rule worth reading twice:
 | `min_items` | `min_items 5` | Overrides the global `min_items` for this collection. |
 | `max_pages` | `max_pages 25` | Overrides the global `max_pages` for this collection (25 pages = top 500 titles). |
 | `home_screen` | `home_screen spotlight` | Only used when *Manage Home Screen* is on. `yes` = a row on the home screen, `spotlight` = a row shown as a big banner, `no` = never a row (also for a seasonal collection). See [Home screen rows](#home-screen-rows). Changing it never causes a list download. |
+| `home_sort` | `home_sort newest` | The order of this collection's home screen row, instead of the page's *Row order*: `default` (the collection's own order, oldest first), `newest`, `oldest`, `rating`, `added` or `random`. Changing it never causes a list download. |
 
 ### Poster settings
 
@@ -592,12 +593,14 @@ It is **off by default**. On the **Home Screen** tab, switch on **Manage Home Sc
 - **Other collections** get one only when you ask for it: add `home_screen yes` to the collection.
 - `home_screen no` keeps a collection off the home screen, also a seasonal one.
 - `home_screen spotlight` shows the row as a big **spotlight** banner instead of a row of posters.
+- `home_sort newest` gives one collection's row its own order (see *Row order* below).
 
 ```ini
 [collection Halloween]
 tmdb_keyword  halloween
 season        10-01 10-31
 home_screen   spotlight      # a banner in October
+home_sort     newest         # this year's horror first
 
 [collection Trekkie]
 title         Star Trek
@@ -612,18 +615,21 @@ home_screen   yes            # a permanent collection: asks for a row
 | **Who** | *All users* (including users added later), or click users' names to pick only those. |
 | **Style** | *Cards* (a row of posters, like *Latest Movies*) or *Spotlight* (a big banner). `home_screen spotlight` sets it for one collection. |
 | **New rows go** | *After Continue* (Watching / Next Up, the default), *Top* or *Bottom*. Only used when a row is first added: when a user moves a row, it stays where they put it. |
+| **Row order** | The order of the titles in each row: *Collection order* (the default: release date, oldest first), *Newest first*, *Oldest first*, *Highest rated* (community rating), *Recently added* (to your library) or *Random*. `home_sort` sets it for one collection. Rows get the new order on the next run after you change it. |
 | **Move a seasonal spotlight to the top when its season starts** | Off by default. The web app shows the first row of the home screen as a full-screen banner; with this on, a seasonal spotlight collection takes that spot when its season starts, and moves to the bottom when it ends. Users can still move it down. TV apps show it as a banner row. |
 | **Seasonal collections get a row automatically** | See above. |
 
 Below the options, **Rows right now** shows every collection with its row: *Showing*, *Hidden until Dec 1*, or *No
-row*, its style, and how many users have it.
+row*, its style and order, and how many users have it.
 
 ### How rows behave
 
 - **A row is added once and then stays.** Out of season the collection is gone, so its row is empty, and Emby
   doesn't show empty rows. When the season comes back, the row is pointed at the new collection and shows again, **in
   the same spot**. Users can arrange their home screen the way they like, and their order is kept.
-- **Users decide.** If a user removes a row from their home screen, they don't get it back.
+- **Users decide.** If a user removes a row from their home screen, they don't get it back. If a user picks a
+  different *Sort by* for a row in Emby's home screen settings, it stays that way until you change *Row order* (or
+  the collection's `home_sort`) again.
 - **Only one spotlight at a time.** Two banners on top of each other are a lot of screen. When two spotlight
   collections are in season together (Christmas and Winter Time in December, say), the one listed first in your
   settings keeps the spotlight and the other shows as a row of posters until the first one's season ends. The

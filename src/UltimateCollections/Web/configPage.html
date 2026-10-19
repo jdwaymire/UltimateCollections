@@ -81,7 +81,8 @@
         .ucPage .ucLabel { font-size: .75em; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--uc-accent-text); }
         .ucPage .ucLabelRow { display: flex; align-items: baseline; justify-content: space-between; gap: 1em; }
         .ucPage .ucField { font: inherit; color: inherit; background: var(--uc-soft); border: 1px solid var(--uc-line); border-radius: .5em; padding: .6em .7em; width: 100%; box-sizing: border-box; }
-        .ucPage .ucField:focus, .ucPage .ucCode:focus { outline: 2px solid var(--uc-accent); outline-offset: 1px; }
+        .ucPage select.ucField option { color: initial; background: initial; }
+        .ucPage .ucField:focus,.ucPage .ucCode:focus { outline: 2px solid var(--uc-accent); outline-offset: 1px; }
         .ucPage .ucCode { font-family: monospace; font-size: .9em; color: inherit; background: color-mix(in srgb, var(--uc-text) 4%, transparent); border: 1px solid var(--uc-line); border-radius: .5em;
             padding: .8em; width: 100%; box-sizing: border-box; min-height: 26em; resize: vertical; white-space: pre; overflow-wrap: normal; overflow-x: auto; line-height: 1.5; }
         .ucPage .ucKeys { display: flex; flex-wrap: wrap; gap: .4em; margin-top: .6em; }
@@ -344,6 +345,19 @@
                                             <label><input type="radio" name="ucHomePosition" value="bottom"><span>Bottom</span></label>
                                         </div>
                                         <span class="ucMuted ucSmall">Only when a row is first added. A row a user moves stays where they put it.</span>
+                                    </div>
+                                    <div class="ucBlock ucSpan">
+                                        <label class="ucLabel" for="ucHomeRowSort">Row order</label>
+                                        <select id="ucHomeRowSort" class="ucField">
+                                            <option value="default">Collection order (oldest first)</option>
+                                            <option value="newest">Newest first</option>
+                                            <option value="oldest">Oldest first</option>
+                                            <option value="rating">Highest rated</option>
+                                            <option value="added">Recently added</option>
+                                            <option value="random">Random</option>
+                                        </select>
+                                        <span class="ucMuted ucSmall">Per collection: <code>home_sort newest</code>. Applied when this changes; an order a user picks
+                                            in Emby's home screen settings stays until then.</span>
                                     </div>
                                     <div class="ucBlock ucSpan">
                                         <span class="ucLabel">Seasons</span>

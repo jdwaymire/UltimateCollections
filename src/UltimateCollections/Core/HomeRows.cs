@@ -29,9 +29,10 @@ namespace UltimateCollections.Core
         public string Position { get; set; } = "after";     // where a new row goes: after | top | bottom
         public bool Seasonal { get; set; } = true;          // seasonal collections get a row without home_screen yes
         public bool SpotlightTop { get; set; }              // move a seasonal spotlight to the top when its season starts
+        public string Sort { get; set; } = "default";       // row order: one of HomeRowRules.Sorts
 
         // HomeRowUsers is "all" (or empty) or a comma-separated list of Emby user ids.
-        public static HomeRowSettings From(string users, string style, string position, bool seasonal, bool spotlightTop)
+        public static HomeRowSettings From(string users, string style, string position, bool seasonal, bool spotlightTop, string sort)
         {
             var list = (users ?? "").Split(',').Select(u => u.Trim()).Where(u => u.Length > 0).ToList();
             var all = list.Count == 0 || list.Any(u => u.Equals("all", StringComparison.OrdinalIgnoreCase));
@@ -43,6 +44,7 @@ namespace UltimateCollections.Core
                 Position = new[] { "top", "bottom" }.Contains((position ?? "").Trim().ToLowerInvariant()) ? position.Trim().ToLowerInvariant() : "after",
                 Seasonal = seasonal,
                 SpotlightTop = spotlightTop,
+                Sort = HomeRowRules.NormalizeSort(sort) ?? "default",
             };
         }
     }
@@ -61,6 +63,8 @@ namespace UltimateCollections.Core
         public string SectionType { get; set; }     // "boxset" = Single Collection
         public string ParentId { get; set; }        // for boxset: the collection's Emby id
         public string ViewType { get; set; }        // "spotlight", or empty for cards
+        public string SortBy { get; set; }          // empty = the collection's own order (see HomeRowRules.SortFields)
+        public string SortOrder { get; set; }
     }
 
     // What the rules need from Emby. Implemented by EmbyHomeScreens (IUserManager's home section calls).
@@ -71,6 +75,7 @@ namespace UltimateCollections.Core
         // Returns the Id Emby gave the new row (it is added at the bottom).
         string Add(string userId, HomeSection section);
         void Update(string userId, string sectionId, string parentId, string viewType);
+        void SetSort(string userId, string sectionId, string sortBy, string sortOrder);
         void Delete(string userId, string[] sectionIds);
         void Move(string userId, string sectionId, int newIndex);
         // Deletes every stored row so Emby shows its defaults again; returns the list afterwards.
@@ -84,6 +89,7 @@ namespace UltimateCollections.Core
         public bool Removed { get; set; }       // the user removed it: never add it again for them
         public bool Adopted { get; set; }       // it was not added by us (only for the log and the table)
         public string TopSeason { get; set; }   // set while moved to the top for this season (Season.StartKey)
+        public string Sort { get; set; }        // the row order we last gave it; null = none ("default")
     }
 
     // home-rows.json. History = every Emby id each collection has had, newest last, so a row copied in summer
@@ -135,11 +141,59 @@ namespace UltimateCollections.Core
             return v == "spotlight" ? "spotlight" : null;
         }
 
-        // home_screen values we don't know. Only a warning, unlike other config mistakes: the worst a typo can do here
-        // is leave out one row, so it should not stop the collections from syncing.
+        // home_screen and home_sort values we don't know. Only a warning, unlike other config mistakes: the worst a typo
+        // can do here is leave out one row (or keep its order), so it should not stop the collections from syncing.
         public static IEnumerable<string> Problems(CollectionsConfig cfg) =>
             cfg.Collections.Where(c => c.Has(Key) && Setting(c) == null)
-                .Select(c => $"[{c.Name}] unknown {Key} value '{c.Get(Key)}' (use yes, no or spotlight); ignored");
+                .Select(c => $"[{c.Name}] unknown {Key} value '{c.Get(Key)}' (use yes, no or spotlight); ignored")
+            .Concat(cfg.Collections.Where(c => c.Has(SortKey) && NormalizeSort(c.Get(SortKey)) == null)
+                .Select(c => $"[{c.Name}] unknown {SortKey} value '{c.Get(SortKey)}' (use {string.Join(", ", Sorts)}); ignored"));
+
+        // ---- row order (GitHub issue #2) ----
+
+        // home_sort overrides the page's Row order for one collection. Not in Keys.Signature, so changing it never
+        // downloads a list. "default" = the collection's own order (Emby: release date, oldest first), what every
+        // row had before 1.4.0.
+        public const string SortKey = "home_sort";
+        public static readonly string[] Sorts = { "default", "newest", "oldest", "rating", "added", "random" };
+
+        // Normalised, or null for a value we don't know.
+        public static string NormalizeSort(string v)
+        {
+            v = (v ?? "").Trim().ToLowerInvariant();
+            return v.Length == 0 ? "default" : Sorts.Contains(v) ? v : null;
+        }
+
+        public static string WantedSort(CollectionDefinition c, HomeRowSettings s) =>
+            (c.Has(SortKey) ? NormalizeSort(c.Get(SortKey)) : null) ?? s.Sort;
+
+        // Emby's SortBy / SortOrder on the home section, the same values its own editor saves for "Sort by" on a
+        // Single Collection row. Both empty = the collection's own order.
+        public static (string sortBy, string sortOrder) SortFields(string sort)
+        {
+            switch (sort)
+            {
+                case "newest": return ("PremiereDate,SortName", "Descending");
+                case "oldest": return ("PremiereDate,SortName", "Ascending");
+                case "rating": return ("CommunityRating,SortName", "Descending");
+                case "added": return ("DateCreated,SortName", "Descending");
+                case "random": return ("Random", null);
+                default: return (null, null);
+            }
+        }
+
+        public static string SortLabel(string sort)
+        {
+            switch (sort)
+            {
+                case "newest": return "Newest first";
+                case "oldest": return "Oldest first";
+                case "rating": return "Highest rated";
+                case "added": return "Recently added";
+                case "random": return "Random";
+                default: return "Collection order";
+            }
+        }
 
         // Seasonal collections get a row unless they say no (with the Seasonal setting on); others only with yes or
         // spotlight.
@@ -223,6 +277,7 @@ namespace UltimateCollections.Core
             public string Season { get; set; }
             public string Status { get; set; }
             public string Style { get; set; }
+            public string Order { get; set; }   // SortLabel of the wanted row order
             public int Users { get; set; }      // users with a row from us right now
             public int Removed { get; set; }    // users who removed it
         }
@@ -241,6 +296,7 @@ namespace UltimateCollections.Core
                 {
                     r.Status = "No row";
                     r.Style = "–";
+                    r.Order = "–";
                 }
                 else
                 {
@@ -252,6 +308,7 @@ namespace UltimateCollections.Core
                         r.Status = "Hidden (collection not built)";
                     var st = styles[c.Name] == "spotlight" ? "Spotlight" : "Cards";
                     r.Style = yielded.TryGetValue(c.Name, out var h) ? $"{st} ({h} has the spotlight)" : st;
+                    r.Order = SortLabel(WantedSort(c, s));
                     foreach (var u in state.Users.Values)
                         if (u.TryGetValue(c.Name, out var rs) && rs != null)
                         {
@@ -474,6 +531,7 @@ namespace UltimateCollections.Core
                 r.Removed = true;
                 r.Adopted = false;
                 r.TopSeason = null;
+                r.Sort = null;
                 return false;
             }
 
@@ -491,6 +549,9 @@ namespace UltimateCollections.Core
                     r.Adopted = true;
                     r.Removed = false;
                     r.TopSeason = null;
+                    // A row with an order of its own keeps it (counted as the one we gave it); one without gets ours.
+                    var own = string.IsNullOrEmpty(keep.SortBy) ? null : HomeRowRules.WantedSort(c, s);
+                    r.Sort = own == "default" ? null : own;
                     tracked = keep.Id;
                     present = true;
                     res.Adopted++;
@@ -514,6 +575,8 @@ namespace UltimateCollections.Core
             var style = styles.TryGetValue(name, out var st) ? st : "cards";
             var viewType = style == "spotlight" ? "spotlight" : null;
             var spotTop = s.SpotlightTop && season != null && style == "spotlight" && exists;
+            var sort = HomeRowRules.WantedSort(c, s);
+            var (sortBy, sortOrder) = HomeRowRules.SortFields(sort);
 
             // Collection not built (off season, or too few items): the row stays where it is, empty and hidden. With
             // "spotlight to the top" a row that went up for its season goes to the bottom now, because a hidden row at
@@ -537,11 +600,13 @@ namespace UltimateCollections.Core
             {
                 var index = spotTop ? 0 : HomeRowRules.NewRowIndex(s.Position, list, otherTracked);
                 var where = index < 0 ? "at the bottom" : spotTop || s.Position == "top" ? "at the top" : "after Continue Watching";
-                _log.Info($"[{name}] {tag}home row added for {u.Name} ({style}, {where})");
+                var order = sort == "default" ? "" : ", " + HomeRowRules.SortLabel(sort).ToLowerInvariant();
+                _log.Info($"[{name}] {tag}home row added for {u.Name} ({style}, {where}{order})");
                 var id = "(dry-run)";
                 if (!o.DryRun)
                 {
-                    id = _screens.Add(u.Id, new HomeSection { Name = name, SectionType = "boxset", ParentId = cid.ToString(), ViewType = viewType });
+                    id = _screens.Add(u.Id, new HomeSection { Name = name, SectionType = "boxset", ParentId = cid.ToString(), ViewType = viewType,
+                        SortBy = sortBy, SortOrder = sortOrder });
                     if (index >= 0)
                         _screens.Move(u.Id, id, index);
                 }
@@ -551,6 +616,7 @@ namespace UltimateCollections.Core
                 r.Removed = false;
                 r.Adopted = false;
                 r.TopSeason = spotTop ? key : null;
+                r.Sort = sort == "default" ? null : sort;
                 res.Added++;
                 return true;
             }
@@ -574,6 +640,19 @@ namespace UltimateCollections.Core
                     _screens.Move(u.Id, tracked, 0);
                 r.TopSeason = key;
                 res.Moved++;
+                changed = true;
+            }
+
+            // Row order: only when the setting differs from the order we last gave this row. An order the user picked
+            // in Emby's own editor stays until the setting changes again (decided 2026-10-19, issue #2), and rows from
+            // before 1.4.0 (no order of ours yet) are untouched while the setting is "Collection order".
+            if ((r.Sort ?? "default") != sort)
+            {
+                _log.Info($"[{name}] {tag}home row order now {HomeRowRules.SortLabel(sort).ToLowerInvariant()} for {u.Name}");
+                if (!o.DryRun)
+                    _screens.SetSort(u.Id, tracked, sortBy, sortOrder);
+                r.Sort = sort == "default" ? null : sort;
+                res.Updated++;
                 changed = true;
             }
             return changed;

@@ -133,7 +133,11 @@ namespace UltimateCollections
         // Move a seasonal spotlight to the top when its season starts (full-screen banner in the web app).
         public bool HomeRowSpotlightTop { get; set; }
 
+        // Row order: default (the collection's own) | newest | oldest | rating | added | random. Per collection:
+        // home_sort.
+        public string HomeRowSort { get; set; } = "default";
+
         public HomeRowSettings GetHomeRowSettings() =>
-            HomeRowSettings.From(HomeRowUsers, HomeRowStyle, HomeRowPosition, HomeRowSeasonal, HomeRowSpotlightTop);
+            HomeRowSettings.From(HomeRowUsers, HomeRowStyle, HomeRowPosition, HomeRowSeasonal, HomeRowSpotlightTop, HomeRowSort);
     }
 }
