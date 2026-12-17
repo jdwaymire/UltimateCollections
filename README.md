@@ -295,6 +295,7 @@ This is the one rule worth reading twice:
 | `max_pages` | `max_pages 25` | Overrides the global `max_pages` for this collection (25 pages = top 500 titles). |
 | `home_screen` | `home_screen spotlight` | Only used when *Manage Home Screen* is on. `yes` = a row on the home screen, `spotlight` = a row shown as a big banner, `no` = never a row (also for a seasonal collection). See [Home screen rows](#home-screen-rows). Changing it never causes a list download. |
 | `home_sort` | `home_sort newest` | The order of this collection's home screen row, instead of the page's *Row order*: `default` (the collection's own order, oldest first), `newest`, `oldest`, `rating`, `added` or `random`. Changing it never causes a list download. |
+| `home_hide_watched` | `home_hide_watched yes` | Leave out titles each user has already watched from this collection's home screen row, instead of the page's *Watched titles* setting: `yes` or `no`. Changing it never downloads a list again. |
 
 ### Poster settings
 
@@ -594,6 +595,7 @@ It is **off by default**. On the **Home Screen** tab, switch on **Manage Home Sc
 - `home_screen no` keeps a collection off the home screen, also a seasonal one.
 - `home_screen spotlight` shows the row as a big **spotlight** banner instead of a row of posters.
 - `home_sort newest` gives one collection's row its own order (see *Row order* below).
+- `home_hide_watched yes` leaves out what each user has already watched (see *Watched titles* below).
 
 ```ini
 [collection Halloween]
@@ -616,6 +618,7 @@ home_screen   yes            # a permanent collection: asks for a row
 | **Style** | *Cards* (a row of posters, like *Latest Movies*) or *Spotlight* (a big banner). `home_screen spotlight` sets it for one collection. |
 | **New rows go** | *After Continue* (Watching / Next Up, the default), *Top* or *Bottom*. Only used when a row is first added: when a user moves a row, it stays where they put it. |
 | **Row order** | The order of the titles in each row: *Collection order* (the default: release date, oldest first), *Newest first*, *Oldest first*, *Highest rated* (community rating), *Recently added* (to your library) or *Random*. `home_sort` sets it for one collection. Rows get the new order on the next run after you change it. |
+| **Watched titles** | *Hide titles a user has already watched*: off by default. Works for rows and the spotlight, for each user separately; the collection itself keeps every title. `home_hide_watched yes` or `no` sets it for one collection. |
 | **Move a seasonal spotlight to the top when its season starts** | Off by default. The web app shows the first row of the home screen as a full-screen banner; with this on, a seasonal spotlight collection takes that spot when its season starts, and moves to the bottom when it ends. Users can still move it down. TV apps show it as a banner row. |
 | **Seasonal collections get a row automatically** | See above. |
 
@@ -630,6 +633,10 @@ row*, its style and order, and how many users have it.
 - **Users decide.** If a user removes a row from their home screen, they don't get it back. If a user picks a
   different *Sort by* for a row in Emby's home screen settings, it stays that way until you change *Row order* (or
   the collection's `home_sort`) again.
+- **Hiding watched titles and yearly favourites.** Emby only knows whether a title was watched, not when. With *Hide
+  titles a user has already watched* on, the Christmas movies you watched last year are still hidden when the season
+  starts again. If you watch the same titles every year, add `home_hide_watched no` to that collection, or mark the
+  titles as unwatched in Emby before the season.
 - **Only one spotlight at a time.** Two banners on top of each other are a lot of screen. When two spotlight
   collections are in season together (Christmas and Winter Time in December, say), the one listed first in your
   settings keeps the spotlight and the other shows as a row of posters until the first one's season ends. The

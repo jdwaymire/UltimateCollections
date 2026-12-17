@@ -86,6 +86,7 @@ namespace UltimateCollections.Emby
                 ViewType = x.ViewType,
                 SortBy = x.SortBy,
                 SortOrder = x.SortOrder,
+                HideWatched = x.Query?.IsPlayed == false,
             }).ToList();
         }
 
@@ -206,7 +207,7 @@ namespace UltimateCollections.Emby
             Backup(userId);
             EnsureSaved(userId);
             var before = new HashSet<string>(Raw(userId).Select(x => x.Id));
-            _users.AddHomeSection(Internal(userId), new ContentSection
+            var sec = new ContentSection
             {
                 Name = section.Name,
                 SectionType = section.SectionType,
@@ -217,7 +218,10 @@ namespace UltimateCollections.Emby
                 Monitor = new string[0],
                 ItemTypes = new string[0],
                 ExcludedFolders = new string[0],
-            }, CancellationToken.None);
+            };
+            if (section.HideWatched)
+                HideWatched(sec, true);
+            _users.AddHomeSection(Internal(userId), sec, CancellationToken.None);
             var added = Raw(userId).Where(x => !before.Contains(x.Id)).Select(x => x.Id).ToList();
             if (added.Count != 1)
                 throw new InvalidOperationException($"could not tell which row Emby added ({added.Count} new rows)");
@@ -253,6 +257,23 @@ namespace UltimateCollections.Emby
             var sec = Raw(userId).FirstOrDefault(x => x.Id == sectionId) ?? throw new InvalidOperationException($"row {sectionId} not found");
             sec.SortBy = sortBy;
             sec.SortOrder = sortOrder;
+            sec.ParentItem = null;
+            _users.UpdateHomeSection(Internal(userId), sec, CancellationToken.None);
+        }
+
+        // The same filter Emby sets on its own Latest rows for "Hide watched content from latest media".
+        static void HideWatched(ContentSection sec, bool hide)
+        {
+            if (sec.Query == null)
+                sec.Query = new ItemsQuery();
+            sec.Query.IsPlayed = hide ? false : (bool?)null;
+        }
+
+        public void SetHideWatched(string userId, string sectionId, bool hide)
+        {
+            Backup(userId);
+            var sec = Raw(userId).FirstOrDefault(x => x.Id == sectionId) ?? throw new InvalidOperationException($"row {sectionId} not found");
+            HideWatched(sec, hide);
             sec.ParentItem = null;
             _users.UpdateHomeSection(Internal(userId), sec, CancellationToken.None);
         }

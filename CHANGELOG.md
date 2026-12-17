@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.4.1 (2026-12-17)
+
+### Home screen rows: hide what you have already watched
+
+- **Hide titles a user has already watched** on the Home Screen tab (off by default), for rows and the spotlight
+  banner. Each user has their own: what one person watched still shows for the others. The collection itself keeps
+  every title.
+- **`home_hide_watched yes`** (or `no`) sets it for one collection, overriding the page setting. Changing it never
+  causes a list download.
+- Existing rows follow on the next run after the setting changes.
+- **Good to know for seasonal collections:** Emby only knows *watched* or *not watched*, not when. Christmas movies
+  watched last year stay hidden this year too, so leave this off for collections you watch again every year.
+
+### Fix: "Could not load the status"
+
+- On Windows, the settings page could show *Could not load the status* when it read the plugin's files at the moment a
+  run was saving them, and the run itself could have failed to save them. The two now wait for each other.
+- One failed status check no longer stops the page's updates: it tries again every few seconds.
+
 ## 1.4.0 (2026-10-19)
 
 ### Home screen rows: choose the order

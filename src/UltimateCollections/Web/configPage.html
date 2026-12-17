@@ -261,7 +261,7 @@
                                     <summary class="ucMuted" style="cursor: pointer;">Keys you can use</summary>
                                     <div class="ucKeys"><code>tmdb_keyword</code><code>tmdb_actor</code><code>mdblist</code><code>title</code><code>release_years</code>
                                         <code>min_rating</code><code>min_votes</code><code>exclude_genre</code><code>exclude_keyword</code><code>tv yes</code>
-                                        <code>season MM-DD MM-DD</code><code>min_items</code><code>max_pages</code><code>home_screen yes|no|spotlight</code>
+                                        <code>season MM-DD MM-DD</code><code>min_items</code><code>max_pages</code><code>home_screen yes|no|spotlight</code><code>home_hide_watched yes|no</code>
                                         <code>poster_title</code><code>poster_accent</code><code>poster_tint</code><code>poster_sepia</code></div>
                                     <div class="ucMuted" style="margin-top: .5em;"><code>[global]</code> first, then one <code>[collection NAME]</code> section per
                                         collection. The README has the full guide with explained examples.</div>
@@ -358,6 +358,14 @@
                                         </select>
                                         <span class="ucMuted ucSmall">Per collection: <code>home_sort newest</code>. Applied when this changes; an order a user picks
                                             in Emby's home screen settings stays until then.</span>
+                                    </div>
+                                    <div class="ucBlock ucSpan">
+                                        <span class="ucLabel">Watched titles</span>
+                                        <label class="ucCheck"><input type="checkbox" id="ucHomeRowHideWatched"><span>Hide titles a user has already watched
+                                            <span class="ucMuted ucSmall">(rows and spotlight, for each user separately; the collection itself keeps them)</span></span></label>
+                                        <span class="ucMuted ucSmall"><b>Rewatch the same titles every year?</b> Emby doesn't look at when something was watched, so
+                                            last year's Christmas movies stay hidden this year too. Add <code>home_hide_watched no</code> to those collections,
+                                            or leave this off and add <code>home_hide_watched yes</code> only where you want it.</span>
                                     </div>
                                     <div class="ucBlock ucSpan">
                                         <span class="ucLabel">Seasons</span>

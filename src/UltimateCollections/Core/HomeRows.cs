@@ -30,9 +30,11 @@ namespace UltimateCollections.Core
         public bool Seasonal { get; set; } = true;          // seasonal collections get a row without home_screen yes
         public bool SpotlightTop { get; set; }              // move a seasonal spotlight to the top when its season starts
         public string Sort { get; set; } = "default";       // row order: one of HomeRowRules.Sorts
+        public bool HideWatched { get; set; }               // rows leave out titles the user has watched
 
         // HomeRowUsers is "all" (or empty) or a comma-separated list of Emby user ids.
-        public static HomeRowSettings From(string users, string style, string position, bool seasonal, bool spotlightTop, string sort)
+        public static HomeRowSettings From(string users, string style, string position, bool seasonal, bool spotlightTop, string sort,
+            bool hideWatched = false)
         {
             var list = (users ?? "").Split(',').Select(u => u.Trim()).Where(u => u.Length > 0).ToList();
             var all = list.Count == 0 || list.Any(u => u.Equals("all", StringComparison.OrdinalIgnoreCase));
@@ -45,6 +47,7 @@ namespace UltimateCollections.Core
                 Seasonal = seasonal,
                 SpotlightTop = spotlightTop,
                 Sort = HomeRowRules.NormalizeSort(sort) ?? "default",
+                HideWatched = hideWatched,
             };
         }
     }
@@ -65,6 +68,7 @@ namespace UltimateCollections.Core
         public string ViewType { get; set; }        // "spotlight", or empty for cards
         public string SortBy { get; set; }          // empty = the collection's own order (see HomeRowRules.SortFields)
         public string SortOrder { get; set; }
+        public bool HideWatched { get; set; }       // Emby: Query.IsPlayed = false, worked out for each user
     }
 
     // What the rules need from Emby. Implemented by EmbyHomeScreens (IUserManager's home section calls).
@@ -76,6 +80,7 @@ namespace UltimateCollections.Core
         string Add(string userId, HomeSection section);
         void Update(string userId, string sectionId, string parentId, string viewType);
         void SetSort(string userId, string sectionId, string sortBy, string sortOrder);
+        void SetHideWatched(string userId, string sectionId, bool hide);
         void Delete(string userId, string[] sectionIds);
         void Move(string userId, string sectionId, int newIndex);
         // Deletes every stored row so Emby shows its defaults again; returns the list afterwards.
@@ -90,6 +95,7 @@ namespace UltimateCollections.Core
         public bool Adopted { get; set; }       // it was not added by us (only for the log and the table)
         public string TopSeason { get; set; }   // set while moved to the top for this season (Season.StartKey)
         public string Sort { get; set; }        // the row order we last gave it; null = none ("default")
+        public bool HideWatched { get; set; }   // the "hide watched" we last gave it
     }
 
     // home-rows.json. History = every Emby id each collection has had, newest last, so a row copied in summer
@@ -135,19 +141,38 @@ namespace UltimateCollections.Core
         // home_screen yes|no|spotlight, normalised; null = not set (or a value we don't know, see Problems).
         public static string Setting(CollectionDefinition c)
         {
-            var v = (c.Get(Key) ?? "").Trim().ToLowerInvariant();
-            if (new[] { "yes", "true", "on", "1" }.Contains(v)) return "yes";
-            if (new[] { "no", "false", "off", "0" }.Contains(v)) return "no";
-            return v == "spotlight" ? "spotlight" : null;
+            var yes = YesNo(c.Get(Key));
+            if (yes != null) return yes.Value ? "yes" : "no";
+            return (c.Get(Key) ?? "").Trim().ToLowerInvariant() == "spotlight" ? "spotlight" : null;
         }
 
-        // home_screen and home_sort values we don't know. Only a warning, unlike other config mistakes: the worst a typo
+        // home_screen, home_sort and home_hide_watched values we don't know. Only a warning, unlike other config mistakes: the worst a typo
         // can do here is leave out one row (or keep its order), so it should not stop the collections from syncing.
         public static IEnumerable<string> Problems(CollectionsConfig cfg) =>
             cfg.Collections.Where(c => c.Has(Key) && Setting(c) == null)
                 .Select(c => $"[{c.Name}] unknown {Key} value '{c.Get(Key)}' (use yes, no or spotlight); ignored")
             .Concat(cfg.Collections.Where(c => c.Has(SortKey) && NormalizeSort(c.Get(SortKey)) == null)
-                .Select(c => $"[{c.Name}] unknown {SortKey} value '{c.Get(SortKey)}' (use {string.Join(", ", Sorts)}); ignored"));
+                .Select(c => $"[{c.Name}] unknown {SortKey} value '{c.Get(SortKey)}' (use {string.Join(", ", Sorts)}); ignored"))
+            .Concat(cfg.Collections.Where(c => c.Has(HideWatchedKey) && YesNo(c.Get(HideWatchedKey)) == null)
+                .Select(c => $"[{c.Name}] unknown {HideWatchedKey} value '{c.Get(HideWatchedKey)}' (use yes or no); ignored"));
+
+        static bool? YesNo(string v)
+        {
+            v = (v ?? "").Trim().ToLowerInvariant();
+            if (new[] { "yes", "true", "on", "1" }.Contains(v)) return true;
+            if (new[] { "no", "false", "off", "0" }.Contains(v)) return false;
+            return null;
+        }
+
+        // ---- hide watched ----
+
+        // home_hide_watched overrides the page's Hide watched for one collection. Like home_sort it is not in
+        // Keys.Signature. Only the row leaves watched titles out; the collection itself keeps them.
+        // NOTE: Emby's row filter (ItemsQuery) has no date, also in 4.11, so "watched this season" is not possible: what
+        // was watched last Christmas stays hidden this Christmas. The settings page says so (2026-12-17).
+        public const string HideWatchedKey = "home_hide_watched";
+
+        public static bool WantedHideWatched(CollectionDefinition c, HomeRowSettings s) => YesNo(c.Get(HideWatchedKey)) ?? s.HideWatched;
 
         // ---- row order (GitHub issue #2) ----
 
@@ -277,7 +302,7 @@ namespace UltimateCollections.Core
             public string Season { get; set; }
             public string Status { get; set; }
             public string Style { get; set; }
-            public string Order { get; set; }   // SortLabel of the wanted row order
+            public string Order { get; set; }   // SortLabel of the wanted row order, plus "hides watched"
             public int Users { get; set; }      // users with a row from us right now
             public int Removed { get; set; }    // users who removed it
         }
@@ -308,7 +333,7 @@ namespace UltimateCollections.Core
                         r.Status = "Hidden (collection not built)";
                     var st = styles[c.Name] == "spotlight" ? "Spotlight" : "Cards";
                     r.Style = yielded.TryGetValue(c.Name, out var h) ? $"{st} ({h} has the spotlight)" : st;
-                    r.Order = SortLabel(WantedSort(c, s));
+                    r.Order = SortLabel(WantedSort(c, s)) + (WantedHideWatched(c, s) ? ", hides watched" : "");
                     foreach (var u in state.Users.Values)
                         if (u.TryGetValue(c.Name, out var rs) && rs != null)
                         {
@@ -532,6 +557,7 @@ namespace UltimateCollections.Core
                 r.Adopted = false;
                 r.TopSeason = null;
                 r.Sort = null;
+                r.HideWatched = false;
                 return false;
             }
 
@@ -552,6 +578,8 @@ namespace UltimateCollections.Core
                     // A row with an order of its own keeps it (counted as the one we gave it); one without gets ours.
                     var own = string.IsNullOrEmpty(keep.SortBy) ? null : HomeRowRules.WantedSort(c, s);
                     r.Sort = own == "default" ? null : own;
+                    // The same for a row that already hides watched titles: it keeps doing that.
+                    r.HideWatched = keep.HideWatched && HomeRowRules.WantedHideWatched(c, s);
                     tracked = keep.Id;
                     present = true;
                     res.Adopted++;
@@ -577,6 +605,7 @@ namespace UltimateCollections.Core
             var spotTop = s.SpotlightTop && season != null && style == "spotlight" && exists;
             var sort = HomeRowRules.WantedSort(c, s);
             var (sortBy, sortOrder) = HomeRowRules.SortFields(sort);
+            var hide = HomeRowRules.WantedHideWatched(c, s);
 
             // Collection not built (off season, or too few items): the row stays where it is, empty and hidden. With
             // "spotlight to the top" a row that went up for its season goes to the bottom now, because a hidden row at
@@ -601,12 +630,14 @@ namespace UltimateCollections.Core
                 var index = spotTop ? 0 : HomeRowRules.NewRowIndex(s.Position, list, otherTracked);
                 var where = index < 0 ? "at the bottom" : spotTop || s.Position == "top" ? "at the top" : "after Continue Watching";
                 var order = sort == "default" ? "" : ", " + HomeRowRules.SortLabel(sort).ToLowerInvariant();
+                if (hide)
+                    order += ", hides watched";
                 _log.Info($"[{name}] {tag}home row added for {u.Name} ({style}, {where}{order})");
                 var id = "(dry-run)";
                 if (!o.DryRun)
                 {
                     id = _screens.Add(u.Id, new HomeSection { Name = name, SectionType = "boxset", ParentId = cid.ToString(), ViewType = viewType,
-                        SortBy = sortBy, SortOrder = sortOrder });
+                        SortBy = sortBy, SortOrder = sortOrder, HideWatched = hide });
                     if (index >= 0)
                         _screens.Move(u.Id, id, index);
                 }
@@ -617,6 +648,7 @@ namespace UltimateCollections.Core
                 r.Adopted = false;
                 r.TopSeason = spotTop ? key : null;
                 r.Sort = sort == "default" ? null : sort;
+                r.HideWatched = hide;
                 res.Added++;
                 return true;
             }
@@ -652,6 +684,16 @@ namespace UltimateCollections.Core
                 if (!o.DryRun)
                     _screens.SetSort(u.Id, tracked, sortBy, sortOrder);
                 r.Sort = sort == "default" ? null : sort;
+                res.Updated++;
+                changed = true;
+            }
+            // Hide watched works the same way: only when the setting differs from what we last gave this row.
+            if (r.HideWatched != hide)
+            {
+                _log.Info($"[{name}] {tag}home row now {(hide ? "hides" : "shows")} watched titles for {u.Name}");
+                if (!o.DryRun)
+                    _screens.SetHideWatched(u.Id, tracked, hide);
+                r.HideWatched = hide;
                 res.Updated++;
                 changed = true;
             }

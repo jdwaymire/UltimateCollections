@@ -61,19 +61,9 @@ namespace UltimateCollections.Emby
 
         // A missing file (first run) or a file holding "null" gives an empty object.
         internal static T LoadJson<T>(EmbyJson json, string path) where T : class, new() =>
-            File.Exists(path) ? json.Deserialize<T>(File.ReadAllText(path)) ?? new T() : new T();
+            File.Exists(path) ? json.Deserialize<T>(JsonFile.Read(path)) ?? new T() : new T();
 
-        // Write to a .tmp file and swap it in, so a crash halfway through never leaves a half-written state.json.
-        // Losing state.json would mean the plugin no longer knows which collections are its own.
-        internal static void SaveJson(EmbyJson json, string path, object value)
-        {
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, json.Serialize(value));
-            if (File.Exists(path))
-                File.Replace(tmp, path, null);
-            else
-                File.Move(tmp, path);
-        }
+        internal static void SaveJson(EmbyJson json, string path, object value) => JsonFile.Write(path, json.Serialize(value));
 
         public string Name => "Sync collections";
         public string Key => "UltimateCollectionsSync";

@@ -29,7 +29,8 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
         ManageHomeRows: ['ucManageHomeRows', 'checked'],
         HomeRowSeasonal: ['ucHomeRowSeasonal', 'checked'],
         HomeRowSpotlightTop: ['ucHomeRowSpotlightTop', 'checked'],
-        HomeRowSort: ['ucHomeRowSort', 'value']
+        HomeRowSort: ['ucHomeRowSort', 'value'],
+        HomeRowHideWatched: ['ucHomeRowHideWatched', 'checked']
     };
 
     var confirmWord = 'DELETE';
@@ -430,6 +431,7 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
             lastRows: null,             // the HomeRows answer, for the switch-off box
             snapshot: '',
             pollTimer: null,
+            statusFails: 0,             // status requests failed in a row
             wasRunning: false,
             history: [],
             images: { slots: {}, names: [], selected: null, showAll: false, stale: true, previews: {}, queue: Promise.resolve() }
@@ -493,6 +495,7 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
             clearTimeout(st.pollTimer);
             return getJson('UltimateCollections/Status').then(function (s) {
                 st.status = s;
+                st.statusFails = 0;
                 renderStatus();
                 updateToken();
                 // While a run is going, check again every few seconds; when it ends, refresh what it may have changed.
@@ -509,7 +512,14 @@ define(['baseView', 'loading', 'emby-button'], function (BaseView, loading) {
                     }
                 }
             }, function () {
-                $('.ucHealthText').textContent = 'Could not load the status.';
+                // One failed check must not end the updates: try again for a while before giving up.
+                st.statusFails++;
+                if (st.statusFails < 10) {
+                    $('.ucHealthText').textContent = 'Could not load the status, trying again...';
+                    st.pollTimer = setTimeout(loadStatus, 3000);
+                } else {
+                    $('.ucHealthText').textContent = 'Could not load the status. Reload the page to try again.';
+                }
             });
         }
 

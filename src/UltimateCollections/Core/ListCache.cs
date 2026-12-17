@@ -99,7 +99,7 @@ namespace UltimateCollections.Core
                 return null;
             try
             {
-                return _json.Deserialize<SavedList>(File.ReadAllText(path));
+                return _json.Deserialize<SavedList>(JsonFile.Read(path));
             }
             catch (Exception e)
             {
@@ -108,8 +108,7 @@ namespace UltimateCollections.Core
             }
         }
 
-        // Writes to a .tmp file first and then swaps it in, so a crash or a full disk halfway through never leaves
-        // a half-written list behind. The ids are sorted only to make the files easy to compare by eye.
+        // The ids are sorted only to make the files easy to compare by eye.
         void Save(string path, CollectionDefinition col, string sig, SourceList r)
         {
             Directory.CreateDirectory(_dir);
@@ -119,12 +118,7 @@ namespace UltimateCollections.Core
                 tmdb = r.Tmdb.OrderBy(x => x).ToList(), imdb = r.Imdb.OrderBy(x => x, StringComparer.Ordinal).ToList(),
                 tv_tmdb = r.TvTmdb.OrderBy(x => x).ToList(), tv_imdb = r.TvImdb.OrderBy(x => x, StringComparer.Ordinal).ToList(),
             };
-            var tmp = path + ".tmp";
-            File.WriteAllText(tmp, _json.Serialize(data));
-            if (File.Exists(path))
-                File.Replace(tmp, path, null);
-            else
-                File.Move(tmp, path);
+            JsonFile.Write(path, _json.Serialize(data));
         }
 
         // ---- the main entry point ----

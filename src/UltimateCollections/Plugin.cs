@@ -137,7 +137,11 @@ namespace UltimateCollections
         // home_sort.
         public string HomeRowSort { get; set; } = "default";
 
+        // Rows leave out what the user has already watched. Per collection: home_hide_watched.
+        public bool HomeRowHideWatched { get; set; }
+
         public HomeRowSettings GetHomeRowSettings() =>
-            HomeRowSettings.From(HomeRowUsers, HomeRowStyle, HomeRowPosition, HomeRowSeasonal, HomeRowSpotlightTop, HomeRowSort);
+            HomeRowSettings.From(HomeRowUsers, HomeRowStyle, HomeRowPosition, HomeRowSeasonal, HomeRowSpotlightTop, HomeRowSort,
+                HomeRowHideWatched);
     }
 }
