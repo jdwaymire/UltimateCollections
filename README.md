@@ -247,6 +247,35 @@ Rules:
 | `release_years` | `release_years 1980 1989` | All TMDb movies released in these years (both included). Combine with `min_rating` / `min_votes`, or you get thousands. |
 | `mdblist` | `mdblist k0meta/christmas-extravaganza` | A **public** list from [mdblist.com](https://mdblist.com). Use the `user/list` part of the list's address. Free, no account needed. |
 | `title` | `title Star Trek` | Titles **in your library** whose name contains this text (not case sensitive). Needs no internet at all. |
+| `tag` | `tag Jul` | Titles **in your library** with this Emby tag (the tags you give them in Emby's metadata editor). |
+| `genre` | `genre Horror` | Titles with this genre **in Emby**. |
+| `studio` | `studio Marvel Studios` | Titles from this studio, as Emby names it. |
+| `director` | `director Steven Spielberg` | Titles directed by this person. |
+| `country` | `country United Kingdom` | Titles produced in this country. See [Countries](#countries) below. |
+
+`tag`, `genre`, `studio`, `director` and `country` use what Emby already knows about your library: nothing is downloaded.
+Names must match exactly, but capitals don't matter. If nothing in your library has that name, the run says so in the log,
+suggests close ones (*did you mean Marvel Studios, Marvel Entertainment?*) and leaves the collection as it is.
+
+#### Countries
+
+Emby does not store every country the same way. Most titles have the full name (*United States of America*), but some have
+a two-letter code (*us*), often titles that were added to Emby years ago. You don't have to care for the common countries:
+`country USA`, `country US` and `country United States of America` all find the same titles, and so do `UK`, `GB` and
+`United Kingdom`, or `Germany` and `DE`.
+
+For a country the plugin doesn't know both ways, add a line for each: the full name and the
+[two-letter code](https://en.wikipedia.org/wiki/ISO_3166-1_alpha-2).
+
+```ini
+[collection From Estonia]
+country  Estonia
+country  ee
+```
+
+**TV shows** may have no country in Emby at all; then `country` cannot find them, also with `tv yes`.
+
+A title made in several countries counts for each of them, so `country UK` also finds American movies co-produced in the UK.
 
 **Finding keywords:** search for a movie on themoviedb.org, scroll down to **Keywords** on its page, and click one:
 the keyword page shows its name and, in the address, its id (`themoviedb.org/keyword/4379-time-travel/movie`
@@ -263,14 +292,20 @@ closest names TMDb has.
 | `min_rating` | `min_rating 7.0` | Only titles with a TMDb average rating of at least this (0-10). Works with `tmdb_keyword`, `tmdb_actor` and `release_years`. |
 | `min_votes` | `min_votes 2000` | Only titles with at least this many TMDb votes. A good way to keep only well-known movies. Same sources as `min_rating`. |
 | `exclude_genre` | `exclude_genre Horror` | Leave out titles of this genre. Repeatable. |
-| `exclude_keyword` | `exclude_keyword christmas` | Leave out titles with this TMDb keyword. Repeatable. Works with the TMDb sources. |
+| `exclude_keyword` | `exclude_keyword christmas` | Leave out titles with this TMDb keyword. Repeatable. |
+| `exclude_tag` | `exclude_tag not-for-kids` | Leave out titles with this Emby tag. Repeatable. |
+| `exclude_title` | `exclude_title Krampus` | Leave out titles whose name contains this text. Repeatable. |
+| `library` | `library Kids Movies` | Only use titles from this Emby library. Repeatable. In `[global]` it counts for every collection; a collection's own `library` lines replace the global ones. No `library` = all libraries. |
+| `limit` | `limit 100` | Keep only the best rated titles (Emby's community rating), at most this many. |
+
+**An exclude always wins**, wherever the title came from. Excludes belong to their own collection; there are no global ones.
+With **Dry run** on, the log lists what was left out and why (except what TMDb already left out of its own search).
 
 Genre names (TMDb): Action, Adventure, Animation, Comedy, Crime, Documentary, Drama, Family, Fantasy, History,
 Horror, Music, Mystery, Romance, Science Fiction, Thriller, TV Movie, War, Western.
 
 `exclude_genre` is checked twice: by TMDb while downloading, and again against **Emby's** genres for each matching
-title in your library. That second check is what makes it work for `mdblist` sources too. (It does not apply to
-`title` sources, which are meant to take everything with that name.)
+title in your library. That second check is what makes it work for every other source too.
 
 ### How several sources combine
 
@@ -282,7 +317,11 @@ This is the one rule worth reading twice:
   `release_years`, `min_rating` and `min_votes` are sent to TMDb as **one** search. So `tmdb_keyword christmas` plus
   `release_years 1980 1989` means *Christmas movies from the 80's*, not *Christmas movies plus everything from the
   80's*.
-- **`mdblist` and `title` are added on top (OR).** Their titles join whatever the TMDb part found.
+- **`mdblist`, `title` and `tag` are added on top (OR).** Their titles join whatever the TMDb part found.
+- **`genre`, `studio`, `director` and `country` narrow all of that down (AND).** `release_years 1980 1989` plus
+  `genre Horror` means *80's horror*. When a collection has only these, they search your whole library: `genre Horror`
+  plus `country Japan` means *every Japanese horror movie you own*.
+- **Excludes come last, then `limit`.**
 - Only the last `release_years` line counts.
 
 ### Other settings
@@ -378,7 +417,37 @@ MDBList lists are curated by people, which is often better than a keyword for bi
 600 titles; the collection gets the ones you own. `exclude_genre` is checked against Emby's genres here, because
 MDBList does not filter by genre.
 
-### 7. The best of a decade
+### 7. Your own tags, and a Christmas that is safe for kids
+
+```ini
+[collection Family Christmas]
+tmdb_keyword  christmas
+tag           Jul              # plus everything you tagged yourself
+exclude_genre Horror
+exclude_tag   not-for-kids
+season        12-01 12-31
+```
+
+Christmas movies from TMDb *and* the ones you tagged *Jul* in Emby, but never a horror movie and never anything you
+tagged *not-for-kids*.
+
+### 8. A studio, a director, a country
+
+```ini
+[collection Marvel]
+studio        Marvel Studios
+studio        Marvel Entertainment
+
+[collection Spielberg's Best]
+director      Steven Spielberg
+limit         10
+
+[collection British Comedy]
+country       UK
+genre         Comedy
+```
+
+### 9. The best of a decade
 
 ```ini
 [collection Top 80's]
@@ -399,7 +468,7 @@ min_votes     500
 poster_sepia  yes              # old-photo look for the poster
 ```
 
-### 8. Narrowing a keyword with years (AND)
+### 10. Narrowing a keyword with years (AND)
 
 ```ini
 [collection 80's Christmas]
@@ -409,7 +478,7 @@ release_years 1980 1989
 
 Because keyword and years go into one TMDb search, this is *Christmas movies released in the 80's*.
 
-### 9. An actor
+### 11. An actor
 
 ```ini
 [collection Tom Hanks]
@@ -423,7 +492,7 @@ be sure, use the person's id from their TMDb page address (`themoviedb.org/perso
 Two actor lines mean *either* actor. Combined with a keyword (`tmdb_actor Tom Hanks` + `tmdb_keyword world war ii`)
 it means *Tom Hanks movies about World War II*.
 
-### 10. A franchise by name, movies and shows
+### 12. A franchise by name, movies and shows
 
 ```ini
 [collection Trekkie]
@@ -442,7 +511,7 @@ title  Hobbit
 
 Be specific: `title Alien` would also catch *Aliens*, *Alien Nation* and *Cowboys & Aliens*.
 
-### 11. Mixing sources (OR)
+### 13. Mixing sources (OR)
 
 ```ini
 [collection Star Wars]
@@ -454,7 +523,7 @@ tv       yes
 
 `mdblist` and `title` add up, so the collection gets everything from the list plus the titles found by name.
 
-### 12. A big keyword, top titles only
+### 14. A big keyword, top titles only
 
 ```ini
 [collection True Stories]
@@ -466,7 +535,7 @@ Some keywords have many thousands of titles. With `max_pages 25` the plugin keep
 which keeps the download small and the collection focused. (Without it you get the global 100 pages, i.e. the top
 2,000.)
 
-### 13. Only when it is worth it
+### 15. Only when it is worth it
 
 ```ini
 [collection Westerns of the 50's]

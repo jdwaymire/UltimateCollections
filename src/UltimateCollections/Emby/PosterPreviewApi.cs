@@ -126,29 +126,33 @@ namespace UltimateCollections.Emby
                     return (inEmby, $"the collection's {inEmby.Count} titles");
             }
 
-            var saved = new ListCache(Path.Combine(DataDir, "lists"), json, new ServerLog(_logger)).Peek(name);
-            if (saved != null)
+            // The same selection the sync makes, from the saved settings. Settings with an error (or a name nothing matches)
+            // fall through to the library: a preview should always show something.
+            var movies = lib.GetMovies();
+            try
             {
-                var def = new CollectionDefinition(name, 0);
-                var movies = lib.GetMovies();
-                var matched = Pick(movies, Matcher.ByIds(def, Set(saved.tmdb), new HashSet<string>(saved.imdb ?? new List<string>()), movies));
-                if ((saved.tv_tmdb?.Count ?? 0) + (saved.tv_imdb?.Count ?? 0) > 0)
+                var cfg = ConfigParser.Parse(Plugin.Instance.Configuration.CollectionsText);
+                var c = cfg.Collections.FirstOrDefault(x => x.Name == name);
+                var saved = new ListCache(Path.Combine(DataDir, "lists"), json, new ServerLog(_logger)).Peek(name);
+                if (c != null && (saved != null || !c.NeedsDownload))
                 {
-                    var shows = lib.GetSeries();
-                    matched.AddRange(Pick(shows, Matcher.ByIds(def, Set(saved.tv_tmdb), new HashSet<string>(saved.tv_imdb ?? new List<string>()), shows)));
+                    var shows = c.WantsTv ? lib.GetSeries() : new List<LibraryItem>();
+                    var want = Selector.Select(cfg, c, saved == null ? null : ListCache.ToSourceList(saved), movies, shows,
+                        lib.GetLibraryNames, lib.GetByDirector).Want;
+                    var matched = movies.Concat(shows).Where(i => want.Contains(i.Id)).ToList();
+                    if (matched.Count > 0)
+                        return (matched, $"its {matched.Count} titles in your library; the collection is not in Emby right now");
                 }
-                if (matched.Count > 0)
-                    return (matched, $"its saved list ({matched.Count} titles in your library); the collection is not in Emby right now");
+            }
+            catch (Exception e) when (e is ConfigException || e is InvalidOperationException)
+            {
+                _logger.Debug("poster preview of {0}: {1}", name, e.Message);
             }
 
             // NOTE: out-of-season collections usually land here: the sync skips them before downloading, so they have
             // no saved list until their season starts (found 2026-10-09 with Christmas).
-            return (lib.GetMovies(), "the best-rated movies in your library, because this collection is not built yet " +
+            return (movies, "the best-rated movies in your library, because this collection is not built yet " +
                                      "(out of season, or new); the real poster will use its own titles");
         }
-
-        static HashSet<long> Set(List<long> ids) => new HashSet<long>(ids ?? new List<long>());
-
-        static List<LibraryItem> Pick(List<LibraryItem> items, HashSet<long> ids) => items.Where(i => ids.Contains(i.Id)).ToList();
     }
 }

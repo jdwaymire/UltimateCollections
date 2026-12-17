@@ -24,6 +24,10 @@ namespace UltimateCollections.Core
         public string TmdbId { get; set; }
         public string ImdbId { get; set; }
         public string[] Genres { get; set; } = Array.Empty<string>();
+        public string[] Tags { get; set; } = Array.Empty<string>();
+        public string[] Studios { get; set; } = Array.Empty<string>();
+        public string[] Countries { get; set; } = Array.Empty<string>();
+        public string[] Libraries { get; set; } = Array.Empty<string>();     // names of the Emby libraries it is in
         public bool IsSeries { get; set; }
         // Emby's community rating; the poster uses it to pick the 9 best-rated members.
         public float? Rating { get; set; }
@@ -39,6 +43,9 @@ namespace UltimateCollections.Core
     {
         List<LibraryItem> GetMovies();
         List<LibraryItem> GetSeries();
+        List<string> GetLibraryNames();
+        // Ids of the movies and series this person directed (exact name, ignoring case).
+        HashSet<long> GetByDirector(string name);
         // All collections (BoxSets) in Emby: name -> internal id.
         Dictionary<string, long> GetCollections();
         // Every collection with its id. Unlike GetCollections, names may repeat here.
@@ -87,16 +94,14 @@ namespace UltimateCollections.Core
                 .Select(i => i.Id));
         }
 
-        // Library items that are on the list, by TMDb or IMDb id. exclude_genre is applied here a second time with
-        // Emby's genres, because MDBList sources never go through TMDb's genre filter.
-        public static HashSet<long> ByIds(CollectionDefinition col, HashSet<long> tmdb, HashSet<string> imdb, IEnumerable<LibraryItem> items)
+        // Library items that are on the list, by TMDb or IMDb id.
+        public static HashSet<long> ByIds(HashSet<long> tmdb, HashSet<string> imdb, IEnumerable<LibraryItem> items)
         {
-            var excl = new HashSet<string>(col.GetList("exclude_genre"), StringComparer.OrdinalIgnoreCase);
             var result = new HashSet<long>();
             foreach (var m in items)
             {
                 var onList = (long.TryParse(m.TmdbId, out var t) && tmdb.Contains(t)) || (!string.IsNullOrEmpty(m.ImdbId) && imdb.Contains(m.ImdbId));
-                if (onList && !m.Genres.Any(excl.Contains))
+                if (onList)
                     result.Add(m.Id);
             }
             return result;
@@ -249,10 +254,9 @@ namespace UltimateCollections.Core
                 return;
             }
 
-            // Gather the wanted items from all sources (several sources = ANY). Downloaded lists go through the cache,
-            // so most nights this costs no API requests.
-            var want = new HashSet<long>();
-            var listed = 0;
+            // Downloaded lists go through the cache, so most nights this costs no API requests. Selector then works out
+            // which library titles belong in the collection.
+            SourceList list = null;
             var src = "library titles";
             if (c.NeedsDownload)
             {
@@ -261,17 +265,13 @@ namespace UltimateCollections.Core
                 src = how;
                 if (how.StartsWith("downloaded", StringComparison.Ordinal))
                     res.Downloads++;
-                listed = r.Listed;
-                want.UnionWith(Matcher.ByIds(c, r.Tmdb, r.Imdb, lib));
-                if (c.WantsTv)
-                    want.UnionWith(Matcher.ByIds(c, r.TvTmdb, r.TvImdb, shows));
+                list = r;
             }
-            if (c.GetList("title").Count > 0)
-            {
-                var byTitle = Matcher.ByTitle(c, c.WantsTv ? lib.Concat(shows) : lib);
-                want.UnionWith(byTitle);
-                listed += byTitle.Count;
-            }
+            var sel = Selector.Select(cfg, c, list, lib, shows, _emby.GetLibraryNames, _emby.GetByDirector);
+            var want = sel.Want;
+            var listed = sel.Listed;
+            foreach (var w in sel.Warnings)
+                _log.Warn($"[{name}] {w}");
             // An empty source is more likely broken than empty, so we don't empty or delete the collection over it.
             if (listed == 0)
             {
@@ -280,6 +280,19 @@ namespace UltimateCollections.Core
                 res.Problems.Add($"{name}: sources returned nothing");
                 return;
             }
+            if (sel.LeftOut.Count > 0)
+            {
+                _log.Info($"[{name}] {tag}{Selector.LeftOutSummary(sel)}");
+                if (o.DryRun || o.ShowTitles)
+                    _log.Info($"[{name}] left out: " + string.Join("; ", sel.LeftOut.OrderBy(x => x.item.Name, StringComparer.Ordinal)
+                        .Select(x => $"{x.item.Label}: {x.key} {x.value}")));
+            }
+            // What TMDb itself left out never reaches us, so a dry run says why such a title is not in the list above.
+            if (o.DryRun && (c.GetList("exclude_genre").Count > 0 || c.GetList("exclude_keyword").Count > 0) &&
+                new[] { "tmdb_keyword", "tmdb_actor", "release_years" }.Any(c.Has))
+                _log.Info($"[{name}] {tag}TMDb's own searches already leave out exclude_genre and exclude_keyword titles; those are not listed here");
+            if (want.Count < sel.BeforeLimit)
+                _log.Info($"[{name}] {tag}limit {want.Count}: the best rated of {sel.BeforeLimit} titles");
             if (o.ShowTitles)
                 _log.Info($"[{name}] matches: {string.Join("; ", want.Select(i => labels[i]).OrderBy(x => x, StringComparer.Ordinal))}");
 

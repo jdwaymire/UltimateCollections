@@ -39,6 +39,9 @@ namespace UltimateCollections.Core
         public HashSet<string> Imdb { get; } = new HashSet<string>();
         public HashSet<long> TvTmdb { get; } = new HashSet<long>();
         public HashSet<string> TvImdb { get; } = new HashSet<string>();
+        // Titles with an exclude_keyword, only filled when the collection needs them (see NeedsExcludeList).
+        public HashSet<long> ExcludedTmdb { get; } = new HashSet<long>();
+        public HashSet<long> ExcludedTvTmdb { get; } = new HashSet<long>();
         public int Listed { get; set; }
     }
 
@@ -393,6 +396,15 @@ namespace UltimateCollections.Core
                     (kind == "movie" ? r.Tmdb : r.TvTmdb).UnionWith(ids);
                     r.Listed += ids.Count;
                 }
+            }
+            if (col.NeedsExcludeList)
+            {
+                var none = new string[0];
+                r.ExcludedTmdb.UnionWith(await tmdb.DiscoverAsync("movie", col.GetList("exclude_keyword"), none, none, none, maxPages,
+                    null, null, null, ct).ConfigureAwait(false));
+                if (tv)
+                    r.ExcludedTvTmdb.UnionWith(await tmdb.DiscoverAsync("tv", col.GetList("exclude_keyword"), none, none, none, maxPages,
+                        null, null, null, ct).ConfigureAwait(false));
             }
             foreach (var slug in col.GetList("mdblist"))
             {

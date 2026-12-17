@@ -13,15 +13,18 @@ using System.Text.RegularExpressions;
 
 namespace UltimateCollections.Core
 {
-    // Setting names. Sources are the ways to fill a collection; Online ones need a download (title only looks at the
-    // library). Repeatable keys may appear more than once in a section and mean ANY.
+    // Setting names. Sources are the ways to fill a collection: Online ones need a download, title and tag look at the
+    // library. Those ADD titles. The Library ones (Emby's own metadata) NARROW what the others found, or search the whole
+    // library when they are the only ones (see Selector). Repeatable keys may appear more than once and mean ANY.
     public static class Keys
     {
-        public static readonly string[] Sources = { "tmdb_keyword", "tmdb_actor", "mdblist", "release_years", "title" };
+        public static readonly string[] Adding = { "tmdb_keyword", "tmdb_actor", "mdblist", "release_years", "title", "tag" };
+        public static readonly string[] Library = { "genre", "studio", "director", "country" };
+        public static readonly string[] Sources = Adding.Concat(Library).ToArray();
         public static readonly string[] Online = { "tmdb_keyword", "tmdb_actor", "mdblist", "release_years" };   // need a download
         public static readonly string[] Discover = { "min_rating", "min_votes" };
         public static readonly HashSet<string> Repeatable =
-            new HashSet<string>(Sources.Concat(new[] { "exclude_genre", "exclude_keyword" }));
+            new HashSet<string>(Sources.Concat(new[] { "exclude_genre", "exclude_keyword", "exclude_tag", "exclude_title", "library" }));
         // Settings that change WHAT is downloaded; they make up the list fingerprint (see ListCache). Changing one
         // fetches that list again. Poster settings stay out of here on purpose.
         public static readonly string[] Signature =
@@ -52,12 +55,19 @@ namespace UltimateCollections.Core
 
         public bool WantsTv => new[] { "yes", "true", "on", "1" }.Contains((Get("tv") ?? "no").ToLowerInvariant());
 
-        public bool NeedsDownload => Keys.Online.Any(k => GetList(k).Count > 0);
+        public bool NeedsDownload => Keys.Online.Any(k => GetList(k).Count > 0) || NeedsExcludeList;
+
+        // TMDb leaves exclude_keyword titles out of its own searches. Titles from anywhere else (mdblist, title, tag, or
+        // the library itself) have to be checked against the list of titles with that keyword, so that is downloaded too.
+        public bool NeedsExcludeList => GetList("exclude_keyword").Count > 0 &&
+            (GetList("mdblist").Count > 0 || GetList("title").Count > 0 || GetList("tag").Count > 0 || !Keys.Adding.Any(Has));
     }
 
     public sealed class CollectionsConfig
     {
         public Dictionary<string, string> Global { get; } = new Dictionary<string, string>();
+        // 'library' lines in [global]: the libraries every collection looks in, unless it has its own. Empty = all.
+        public List<string> Libraries { get; } = new List<string>();
         public List<CollectionDefinition> Collections { get; } = new List<CollectionDefinition>();
 
         public int GlobalInt(string key, int dflt) => Global.TryGetValue(key, out var v) ? int.Parse(v) : dflt;
@@ -117,7 +127,9 @@ namespace UltimateCollections.Core
                 var sp = line.IndexOfAny(new[] { ' ', '\t' });
                 var key = sp < 0 ? line : line.Substring(0, sp);
                 var val = sp < 0 ? "" : line.Substring(sp + 1).Trim();
-                if (globals != null)
+                if (globals != null && key == "library")
+                    cfg.Libraries.Add(val);
+                else if (globals != null)
                     globals[key] = val;
                 else if (Keys.Repeatable.Contains(key))
                 {

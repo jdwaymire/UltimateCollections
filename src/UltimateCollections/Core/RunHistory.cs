@@ -150,7 +150,12 @@ namespace UltimateCollections.Core
             var titles = c.GetList("title");
             if (titles.Count > 0)
                 parts.Add("Library titles containing " + string.Join(" or ", titles.Select(t => "“" + t + "”")));
-            if (c.Get("min_rating") != null || c.Get("min_votes") != null)
+            Add("tag", "Tag", "tags");
+            Add("genre", "Genre", "genres");
+            Add("studio", "Studio", "studios");
+            Add("director", "Director", "directors");
+            Add("country", "Country", "countries");
+            if (c.Get("min_rating") != null || c.Get("min_votes") != null || c.Get("limit") != null)
                 parts.Add("best rated");
             return parts.Count == 0 ? "No source" : string.Join(" + ", parts).Replace(" + best rated", ", best rated");
         }

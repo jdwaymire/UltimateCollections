@@ -17,6 +17,7 @@ using MediaBrowser.Controller.Dto;
 using MediaBrowser.Controller.Entities;
 using MediaBrowser.Controller.Entities.TV;
 using MediaBrowser.Controller.Library;
+using MediaBrowser.Model.Entities;
 using MediaBrowser.Model.Querying;
 using UltimateCollections.Core;
 
@@ -36,7 +37,8 @@ namespace UltimateCollections.Emby
         // Id and Name must be listed too: with DtoOptions(false) Emby loads only the listed fields, and without
         // ItemFields.Id every item comes back with InternalId 0 (seen on 4.10.1, 2026-10-09).
         static readonly ItemFields[] Fields =
-            { ItemFields.Id, ItemFields.Name, ItemFields.ProviderIds, ItemFields.Genres, ItemFields.ProductionYear, ItemFields.CommunityRating };
+            { ItemFields.Id, ItemFields.Name, ItemFields.ProviderIds, ItemFields.Genres, ItemFields.ProductionYear, ItemFields.CommunityRating,
+              ItemFields.Tags, ItemFields.Studios, ItemFields.ProductionLocations, ItemFields.Path };
 
         // ---- reading ----
 
@@ -53,6 +55,7 @@ namespace UltimateCollections.Emby
             // Throwing here stops the run before anything is changed.
             if (items.Any(i => i.InternalId == 0 || string.IsNullOrEmpty(i.Name)))
                 throw new InvalidOperationException($"Emby returned {what} items without id or name; nothing changed");
+            var libraries = Libraries();
             return items.Select(i => new LibraryItem
             {
                 Id = i.InternalId,
@@ -61,6 +64,10 @@ namespace UltimateCollections.Emby
                 TmdbId = ProviderId(i, "Tmdb"),
                 ImdbId = ProviderId(i, "Imdb") ?? ProviderId(i, "IMDB"),
                 Genres = i.Genres ?? Array.Empty<string>(),
+                Tags = i.Tags ?? Array.Empty<string>(),
+                Studios = i.Studios ?? Array.Empty<string>(),
+                Countries = i.ProductionLocations ?? Array.Empty<string>(),
+                Libraries = LibraryPaths.For(i.Path, libraries),
                 IsSeries = i is Series,
                 Rating = i.CommunityRating,
             }).ToList();
@@ -68,6 +75,26 @@ namespace UltimateCollections.Emby
 
         static string ProviderId(BaseItem item, string name) =>
             item.ProviderIds != null && item.ProviderIds.TryGetValue(name, out var v) && !string.IsNullOrEmpty(v) ? v : null;
+
+        // Emby's libraries with their folders. Collections and playlists are libraries too, but hold no movies or shows.
+        List<(string name, string[] folders)> Libraries() =>
+            _library.GetVirtualFolders().Where(f => f.CollectionType != "boxsets" && f.CollectionType != "playlists")
+                .Select(f => (f.Name, f.Locations)).ToList();
+
+        public List<string> GetLibraryNames() => Libraries().Select(l => l.name).ToList();
+
+        // Two lookups: the person (there can be more than one with the same name), then what they directed. Loading the
+        // cast and crew of every title instead would be far too slow on a big library.
+        public HashSet<long> GetByDirector(string name)
+        {
+            var people = _library.GetInternalItemIds(new InternalItemsQuery { IncludeItemTypes = new[] { "Person" }, Name = name });
+            if (people.Length == 0)
+                return new HashSet<long>();
+            return new HashSet<long>(_library.GetInternalItemIds(new InternalItemsQuery
+            {
+                IncludeItemTypes = new[] { "Movie", "Series" }, Recursive = true, PersonIds = people, PersonTypes = new[] { PersonType.Director },
+            }));
+        }
 
         public List<LibraryItem> GetMovies() => Query("Movie");
 

@@ -4,7 +4,7 @@
 //
 // NOTE: the settings page reads these files every few seconds while a run replaces them. On Windows a read and a replace
 // at the same moment fail, on either side: the page said "Could not load the status.", and the run could have failed to
-// save state.json. Everything is in Emby's one process, so one lock is enough (found 2026-12-17; has a test).
+// save state.json. Everything is in Emby's one process, so one lock is enough (found 2026-12-17).
 
 using System.IO;
 

@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.5.0 (2026-12-17)
+
+### Choose titles by tag, genre, studio, director and country
+
+- **`tag`** adds the titles you tagged in Emby: `tag Jul`.
+- **`genre`**, **`studio`**, **`director`** and **`country`** narrow a collection down (`release_years 1980 1989` plus
+  `genre Horror` = 80's horror), or search your whole library when a collection has only these. They use what Emby already
+  knows, so nothing is downloaded.
+- A name nothing in your library has is reported with close ones (*did you mean Marvel Studios?*), and the collection is
+  left as it is, so a typo never empties it.
+- **Countries:** Emby stores the full name for most titles (*United States of America*) but a two-letter code for some
+  (*us*), often older entries. The plugin treats the common ones as the same (`USA`, `US`, `UK`, `GB`, `DE`...). For other
+  countries, add one line with the name and one with the code. TV shows may have no country in Emby at all. See *Countries*
+  in the README.
+
+### More control over what stays out
+
+- **`exclude_tag`** and **`exclude_title`**, next to `exclude_genre` and `exclude_keyword`.
+- **An exclude now always wins.** Before, `title` ignored every exclude and `exclude_keyword` did nothing for `mdblist` and
+  `title`. **If you use those together, a collection may lose a few titles on the next run:** the ones you excluded.
+- **Dry run** lists what was left out and why.
+
+### Libraries and a limit
+
+- **`library`** uses only the Emby libraries you name, for one collection or (in `[global]`) for all of them. Asked for in
+  [#3](https://github.com/jdwaymire/UltimateCollections/issues/3).
+- **`limit 100`** keeps only the best rated titles: with `release_years 1980 1989` it makes a *Top 100 of the 80's*.
+
+Everything above is optional: collections that don't use it stay as they are.
+
 ## 1.4.1 (2026-12-17)
 
 ### Home screen rows: hide what you have already watched

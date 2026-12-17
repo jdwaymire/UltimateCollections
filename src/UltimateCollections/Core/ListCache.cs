@@ -34,6 +34,8 @@ namespace UltimateCollections.Core
         public List<string> imdb { get; set; }
         public List<long> tv_tmdb { get; set; }
         public List<string> tv_imdb { get; set; }
+        public List<long> ex_tmdb { get; set; }     // titles with an exclude_keyword (since 1.5.0)
+        public List<long> ex_tv_tmdb { get; set; }
     }
 #pragma warning restore IDE1006
 
@@ -67,19 +69,24 @@ namespace UltimateCollections.Core
                 else if (col.Values.TryGetValue(k, out var v))
                     sb.Append(k).Append(':').Append(v).Append('\n');
             }
+            // Lists saved before 1.5.0 do not have the excluded titles in them, so these are downloaded again once.
+            if (col.NeedsExcludeList)
+                sb.Append("excluded titles\n");
             using (var sha = SHA1.Create())
                 return string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(sb.ToString())).Select(b => b.ToString("x2"))).Substring(0, 12);
         }
 
         static long Now() => DateTimeOffset.UtcNow.ToUnixTimeSeconds();
 
-        static SourceList ToSourceList(SavedList s)
+        public static SourceList ToSourceList(SavedList s)
         {
             var r = new SourceList { Listed = s.listed };
             r.Tmdb.UnionWith(s.tmdb ?? new List<long>());
             r.Imdb.UnionWith(s.imdb ?? new List<string>());
             r.TvTmdb.UnionWith(s.tv_tmdb ?? new List<long>());
             r.TvImdb.UnionWith(s.tv_imdb ?? new List<string>());
+            r.ExcludedTmdb.UnionWith(s.ex_tmdb ?? new List<long>());
+            r.ExcludedTvTmdb.UnionWith(s.ex_tv_tmdb ?? new List<long>());
             return r;
         }
 
@@ -117,6 +124,7 @@ namespace UltimateCollections.Core
                 name = col.Name, sig = sig, fetched = Now(), listed = r.Listed,
                 tmdb = r.Tmdb.OrderBy(x => x).ToList(), imdb = r.Imdb.OrderBy(x => x, StringComparer.Ordinal).ToList(),
                 tv_tmdb = r.TvTmdb.OrderBy(x => x).ToList(), tv_imdb = r.TvImdb.OrderBy(x => x, StringComparer.Ordinal).ToList(),
+                ex_tmdb = r.ExcludedTmdb.OrderBy(x => x).ToList(), ex_tv_tmdb = r.ExcludedTvTmdb.OrderBy(x => x).ToList(),
             };
             JsonFile.Write(path, _json.Serialize(data));
         }
@@ -149,7 +157,7 @@ namespace UltimateCollections.Core
                 _log.Warn($"[{col.Name}] list download failed ({e.Message}), using the saved list from {age:0.0} days ago");
                 return (ToSourceList(old), "saved list (download failed)");
             }
-            if (r.Listed > 0)
+            if (r.Listed > 0 || r.ExcludedTmdb.Count + r.ExcludedTvTmdb.Count > 0)
                 Save(path, col, sig, r);
             return (r, $"downloaded ({why})");
         }
